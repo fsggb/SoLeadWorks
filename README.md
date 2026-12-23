@@ -53,3 +53,7 @@ Les modèles de la communauté sont des fichiers du dépôt : `library/communaut
 ## Google Drive
 
 « Enregistrer dans Drive » utilise la connexion Google directe (Google Identity Services, accès `drive.file` : seulement les fichiers créés par l'application, dans un dossier `CathIA` de votre Drive). L'origine du site doit être autorisée dans le client OAuth Google (projet intranet-general, client « Intranet general - Web »).
+
+## Licence
+
+© FSGGB, tous droits réservés. Le code peut être lu, mais **pas copié, modifié ni réutilisé sans accord écrit** : voir [LICENSE.md](LICENSE.md).
