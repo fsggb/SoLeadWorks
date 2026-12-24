@@ -381,6 +381,8 @@ try {
     verifier('« mi-bois seuls » s’applique aussi à la table de cuisine', ex.c0 > 0 && ex.c1 > 0 && ex.c1 !== ex.c0, ex);
     const fv = await p.evaluate(() => { const h = viewerHTML(); return { cube: /id="cube"/.test(h), logos: /alt="FSGGB"/.test(h) && /alt="SoLeadWorks"/.test(h), boutons: /vw\('front'\)/.test(h.split('<script')[0]) } });
     verifier('fichier exporté : cube de vues et logos, plus de boutons de vues', fv.cube && fv.logos && !fv.boutons, fv);
+    const fuite = await p.evaluate(() => { const avant = AUTH.email; AUTH.email = 'personne@exemple.test'; try { return [viewerHTML(), viewerHTML(true)].some(h => h.includes('personne@exemple.test') || /EMAIL@@/.test(h)) } finally { AUTH.email = avant } });
+    verifier('fichier enregistré : jamais l’adresse e-mail de la personne connectée', fuite === false, fuite);
   }
   verifier('aucune erreur JavaScript (modèles)', p.erreurs.length === 0, p.erreurs);
   await p.close();

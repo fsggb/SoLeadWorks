@@ -100,7 +100,7 @@ async function projFiles(name,withPdf){const s=slug(name),F=[{n:s+'.slw.html',m:
  for(const x of planSvgs(s))F.push({n:x.n,m:'image/svg+xml',t:x.svg});
  if(withPdf&&hasPlan())F.push({n:s+'.plan.pdf',m:'application/pdf',b:await b64of(await planPdfBlob())});return F}
 const b64of=d=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.readAsDataURL(d instanceof Blob?d:new Blob([d]))});
-const fillPh=(t,id)=>t.replace(/@@CATHIA_ID@@/g,id||'').replace(/@@CATHIA_EMAIL@@/g,AUTH.email||'').replace(/@@CATHIA_APP@@/g,CLOUD.app||'');
+const fillPh=(t,id)=>t.replace(/@@CATHIA_ID@@/g,id||'').replace(/@@CATHIA_APP@@/g,CLOUD.app||'');
 const withB=async(F,id)=>{const o=[];for(const f of F)o.push({n:f.n,m:f.m,b:f.b||await b64of(new Blob([id!=null?fillPh(f.t,id):f.t],{type:f.m}))});return o};
 async function planPdfBlob(px=2000){const P=[];for(const s of allDocs()){const c=await svgCanvas(s,px),b=await toBlob(c,'image/jpeg',.9);P.push({u:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height})}return pdfFromJpegs(P,1190.55,841.89)}
 
