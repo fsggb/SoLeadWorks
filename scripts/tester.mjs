@@ -388,6 +388,48 @@ try {
   await p.close();
   verifier('vignettes des modèles stockées dans le dépôt (library/vignettes)', Object.keys(JSON.parse(fs.readFileSync(path.join(racine, 'library/index.json'), 'utf8')) && { etabli: 1, banc: 1, fauteuil: 1, bancdos: 1, bancdiag: 1, table: 1, prepa: 1, cuisine: 1, etagere: 1, vaisselier: 1 }).every(k => fs.existsSync(path.join(racine, 'library/vignettes', k + '.png'))));
 
+  console.log('À ne pas défaire : travail jamais perdu, fichiers piégés, liste de bois');
+  {
+    p = await ouvrir(b);
+    await cmd(p, 'projet.nouveau');
+    await cmd(p, 'piece.ajouter_traverse', { nom: 'Garde', diametre: 80, de: [0, 0, 0], vers: [0, 0, 1000] });
+    const r = await p.evaluate(() => {
+      const r = {}; commit();
+      openText('{"app":"cathia","objs":[{"id":1', 'abime.json'); r.abime = objs.map(o => o.name).join();
+      openText(JSON.stringify({ app: 'cathia', objs: null }), 'vide.json'); r.vide = objs.map(o => o.name).join();
+      openText(JSON.stringify({ app: 'cathia', v: 2, objs: [{ id: 1, type: 'trav', p: { d: 80, L: 500 }, color: '"><img src=x onerror=window.PIEGE=1>', name: 'F', ops: [null] }], asms: { 1: null }, pages: [null], meta: { titre: 'F' } }), 'piege.json');
+      select([objs[0]]); ui(); r.ouvert = objs.map(o => o.name + ':' + o.color).join(); r.piege = !!window.PIEGE;
+      undo(); r.retour = objs.map(o => o.name).join();
+      nouveauProjet(); r.neuf = objs.length; undo(); r.apresNeuf = objs.map(o => o.name).join();
+      return r;
+    });
+    verifier('un fichier abîmé ne remplace pas le projet ouvert', r.abime === 'Garde' && r.vide === 'Garde', r);
+    verifier('un fichier piégé est nettoyé à l’ouverture', r.ouvert === 'F:#c8a06a' && !r.piege, r);
+    verifier('ouvrir un autre projet ou en créer un s’annule', r.retour === 'Garde' && r.neuf === 0 && r.apresNeuf === 'Garde', r);
+    const t = await p.evaluate(() => { commit(); const k = 'cathia.projet.v2', autre = JSON.stringify({ app: 'cathia', v: 2, objs: [], meta: { titre: 'autre onglet' } });
+      localStorage.setItem(k, autre); localStorage.setItem(k + '.date', '2100-01-01'); autosave(); return localStorage.getItem(k) === autre; });
+    verifier('un onglet sans modification n’écrase pas le travail d’un autre onglet', t);
+    const s = await p.evaluate(async () => { tabClick('Accueil'); const n = objs.length; return n; });
+    await p.keyboard.press('Delete'); await p.keyboard.press('Control+z');
+    verifier('Suppr et Ctrl+Z n’agissent pas sur le modèle caché', (await nb(p)) === s, [s, await nb(p)]);
+    await p.evaluate(() => tabClick('Créer'));
+    await cmd(p, 'projet.nouveau');
+    await cmd(p, 'piece.ajouter_traverse', { nom: 'A', diametre: 80, de: [0, 0, 0], vers: [0, 0, 1000] });
+    await cmd(p, 'piece.ajouter_traverse', { nom: 'B', diametre: 80, de: [-400, 80, 500], vers: [400, 80, 500] });
+    const d = await p.evaluate(() => { mkLash(objs[0], objs[1], {}); selAll(); dup(true); const L = objs.filter(o => o.type == 'lash'); return { n: objs.length, lies: L.length == 2 && L[0].p.jid !== L[1].p.jid && L[1].p.ids.every(i => objs.slice(3).some(o => o.id === i)) }; });
+    verifier('un brêlage se duplique avec ses pièces', d.n === 6 && d.lies, d);
+    await cmd(p, 'projet.nouveau');
+    await cmd(p, 'piece.ajouter_traverse', { nom: 'A', diametre: 80, de: [0, 0, 0], vers: [0, 0, 1500] });
+    const c = await p.evaluate(() => { applyPlan(planCoupe(objs[0], { dist: 500, keep: 'both' })); return bomLines(); });
+    verifier('la liste de bois donne les longueurs après coupe', c.some(l => /× 50 cm/.test(l)) && c.some(l => /× 1 m|× 100 cm/.test(l)), c);
+    const refus = [await cmd(p, 'modele.creer', { modele: 'banc', reglages: { longueur: 3 } }), await cmd(p, 'modele.creer', { modele: 'table', reglages: { maille: -5 } })];
+    verifier('réglage de meuble inconnu ou négatif : refusé', refus.every(x => !x.ok), refus);
+    const sw = fs.readFileSync(path.join(racine, 'sw.js'), 'utf8');
+    verifier('hors connexion : ne garde que de bonnes réponses et ne supprime que ses propres caches', /startsWith\('cathia-'\)/.test(sw) && /bonne\(x,u\)/.test(sw));
+    verifier('aucune erreur JavaScript (protections)', p.erreurs.length === 0, p.erreurs);
+    await p.close();
+  }
+
   console.log('Téléphone (390 px)');
   p = await ouvrir(b, 390, 800);
   verifier('pas de défilement horizontal de la page', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), await p.evaluate(() => document.documentElement.scrollWidth));

@@ -8,7 +8,7 @@ Application web de conception 3D pour le froissartage (construction scoute en bo
 
 | | Adresse | Particularités |
 |---|---|---|
-| **Version GitHub Pages** (recommandée) | `https://fsggb.github.io/CathIA/` | chargement rapide, aucune dépendance au compte Google du navigateur |
+| **Version GitHub Pages** (recommandée) | `https://fsggb.github.io/SoLeadWorks/` | chargement rapide, aucune dépendance au compte Google du navigateur |
 | Version Google Apps Script | adresse `/exec` du déploiement | conservée en parallèle |
 
 Les deux versions utilisent le même fichier `index.html` et le même serveur Apps Script (`Code.gs`) pour les bibliothèques et la publication. Les projets de chaque utilisateur sont enregistrés **dans son propre Google Drive** (accès limité aux fichiers créés par CathIA).
@@ -44,7 +44,7 @@ Propriétés du script Apps Script à renseigner : `GOOGLE_CLIENT_ID`, `GOOGLE_C
 
 ## Publication
 
-CathIA est publié par **GitHub Pages** (`.github/workflows/pages.yml`) à chaque fusion sur `main` : `https://fsggb.github.io/CathIA/`. Après une modification de `src/`, lancer `node build.js` (régénère `index.html`) puis `node scripts/tester.mjs` avant de fusionner. Cloudflare n'est plus utilisé. Les versions sont des *releases* GitHub (v1.0.0 : refonte de l'interface et cœur de commandes).
+CathIA est publié par **GitHub Pages** (`.github/workflows/pages.yml`) à chaque fusion sur `main` : `https://fsggb.github.io/SoLeadWorks/`. Après une modification de `src/`, lancer `node build.js` (régénère `index.html`) puis `node scripts/tester.mjs` avant de fusionner. Cloudflare n'est plus utilisé. 
 
 ## Communauté (bibliothèque partagée)
 

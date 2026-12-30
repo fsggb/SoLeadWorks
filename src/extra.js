@@ -105,14 +105,15 @@ function mtStart(){const tops=Object.values(asms).filter(x=>!x.par);montage(selA
 
 /* ===== Réglage précis des nombres : boutons − / +, flèches (Maj ×10, Alt ×0,1) et molette sur le champ actif ===== */
 function pasDe(i){const s=parseFloat(i.step);return isFinite(s)&&s>0?s:1}
-function nudge(i,dir,mult){const v=parseFloat(i.value);const base=isFinite(v)?v:0,st=pasDe(i)*mult;let n=Math.round((base+dir*st)/st)*st;
+function nudge(i,dir,mult){const v=parseFloat(i.value);const base=isFinite(v)?v:0,st=(+i.dataset.pas||pasDe(i))*mult;let n=Math.round((base+dir*st)/st)*st;
  const mn=parseFloat(i.min),mx=parseFloat(i.max);if(isFinite(mn))n=Math.max(mn,n);if(isFinite(mx))n=Math.min(mx,n);
  i.value=String(Math.round(n*1000)/1000);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}
 document.addEventListener('keydown',e=>{const i=e.target;if(!(i instanceof HTMLInputElement)||i.type!='number')return;if(e.key!='ArrowUp'&&e.key!='ArrowDown')return;
  e.preventDefault();nudge(i,e.key=='ArrowUp'?1:-1,e.shiftKey?10:e.altKey?.1:1)},true);
 document.addEventListener('wheel',e=>{const i=e.target;if(!(i instanceof HTMLInputElement)||i.type!='number'||document.activeElement!==i)return;
  e.preventDefault();nudge(i,e.deltaY<0?1:-1,e.shiftKey?10:e.altKey?.1:1)},{passive:false,capture:true});
-function steppers(root){root.querySelectorAll('input[type=number]:not([data-st])').forEach(i=>{i.dataset.st=1;const w=document.createElement('span');w.className='stp';
+document.getElementById('rp').addEventListener('wheel',e=>{const p=e.currentTarget;if(p.scrollWidth>p.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&!e.ctrlKey){e.preventDefault();p.scrollLeft+=e.deltaY}},{passive:false});
+function steppers(root){root.querySelectorAll('input[type=number]:not([data-st])').forEach(i=>{i.dataset.st=1;const lb=i.closest('label');if(lb){if(!i.id)i.id='st'+Math.random().toString(36).slice(2,8);lb.htmlFor=i.id}if(/(^|_)jeu$/i.test(i.id)){i.min=0;i.dataset.pas=.05}const w=document.createElement('span');w.className='stp';
  i.parentNode.insertBefore(w,i);w.appendChild(i);[['−',-1],['+',1]].forEach(([t,d])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.tabIndex=-1;b.title=(d>0?'Augmenter':'Diminuer')+' (Maj : ×10)';
   b.onclick=e=>{e.preventDefault();nudge(i,d,e.shiftKey?10:1);i.focus()};d<0?w.insertBefore(b,i):w.appendChild(b)})})}
 {const mb=document.getElementById('mb'),sd=document.getElementById('side');const ob=new MutationObserver(()=>{if(mb)steppers(mb);if(sd)steppers(sd)});[mb,sd].forEach(n=>n&&ob.observe(n,{childList:true,subtree:true}))}

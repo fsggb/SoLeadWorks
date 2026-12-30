@@ -462,3 +462,9 @@ details.fold>summary{cursor:pointer;font:600 12px/1.6 var(--sans,system-ui,sans-
 .hdots button::after{content:"";position:absolute;inset:-6px -2px}
 .hdots button.on{width:18px;background:#0b1560cc}
 @media(prefers-reduced-motion:reduce){.hnav,.hdots button{transition:none}}
+
+@media(min-width:761px) and (max-width:1600px){.rbt{width:62px;font-size:11px}.rbt svg{width:24px;height:24px}}
+/* montage pas à pas sur téléphone : la barre ne doit pas cacher le modèle */
+@media(max-width:760px){#mtb{left:6px;right:6px;transform:none;max-width:none;bottom:calc(66px + env(safe-area-inset-bottom,0));flex-wrap:wrap;justify-content:center;padding:5px 8px;gap:4px}
+ #mtb span{order:9;width:100%;text-align:center;font-size:12px;max-height:3.9em;overflow:auto;padding:0}
+ #mtw{top:52px;bottom:auto;padding:8px 10px;font-size:12px}#mtw div{margin:0}}

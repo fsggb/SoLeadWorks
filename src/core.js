@@ -58,17 +58,17 @@ const CORE=(()=>{
   if(occupe&&!opt.dans_lot)fail('Une autre commande est en cours : attendez qu’elle se termine.');
   const P=nettoyer(cmd,input);
   if(cmd.modifie&&typeof pending!='undefined'&&pending)commit();
-  const avant=cmd.modifie&&!opt.dans_lot?snapS():null,metaAvant=cmd.modifie?JSON.stringify(meta):null,ouvert=!opt.dans_lot;
+  const avant=cmd.modifie&&(!opt.dans_lot||opt.etape)?snapS():null,metaAvant=cmd.modifie?JSON.stringify(meta):null,ouvert=!opt.dans_lot,hAv=[H.slice(),Hi],defaire=()=>{H=hAv[0];Hi=hAv[1];restore(avant);Object.assign(meta,JSON.parse(metaAvant))};
   if(ouvert)occupe=true;
   try{
    aller(cmd.espace);
    const r=cmd.run(P);
    if(cmd.modifie){touch();ui()}
-   if(r instanceof Promise)return r.then(x=>(ouvert&&(occupe=false),sortie(x)),e=>{if(ouvert)occupe=false;if(avant){restore(avant);Object.assign(meta,JSON.parse(metaAvant))}throw e});
+   if(r instanceof Promise)return r.then(x=>(ouvert&&(occupe=false),sortie(x)),e=>{if(ouvert)occupe=false;if(avant)defaire();throw e});
    if(ouvert)occupe=false;return sortie(r)
   }catch(e){
    if(ouvert)occupe=false;
-   if(avant){try{restore(avant);Object.assign(meta,JSON.parse(metaAvant))}catch(x){console.error(x)}}
+   if(avant){try{defaire()}catch(x){console.error(x)}}
    throw e instanceof Error?e:new Error(String(e))}
  }
  const sortie=r=>r===undefined?{ok:true}:(r&&typeof r=='object'&&!Array.isArray(r)?{ok:true,...r}:{ok:true,resultat:r});
@@ -77,15 +77,15 @@ const CORE=(()=>{
   if(!Array.isArray(liste)||!liste.length)fail('« commandes » : liste de {commande, parametres} (200 au plus)');
   if(liste.length>200)fail('200 commandes au plus par lot');
   if(typeof pending!='undefined'&&pending)commit();
-  const avant=snapS(),metaAvant=JSON.stringify(meta),res=[];let ok=true;
+  const avant=snapS(),metaAvant=JSON.stringify(meta),hAv=[H.slice(),Hi],res=[];let ok=true;
   occupe=true;
   try{
    for(let i=0;i<liste.length;i++){
     const c=liste[i]||{};
-    try{res.push({commande:c.commande,...exec(c.commande,c.parametres,{dans_lot:true})})}
+    try{res.push({commande:c.commande,...exec(c.commande,c.parametres,{dans_lot:true,etape:!opt.atomique})})}
     catch(e){ok=false;res.push({commande:c.commande,ok:false,erreur:e.message});if(opt.atomique||!opt.continuer)break}
    }
-   if(!ok&&opt.atomique){restore(avant);Object.assign(meta,JSON.parse(metaAvant));res.forEach(r=>{if(r.ok)r.annule=true})}
+   if(!ok&&opt.atomique){H=hAv[0];Hi=hAv[1];restore(avant);Object.assign(meta,JSON.parse(metaAvant));res.forEach(r=>{if(r.ok)r.annule=true})}
    else{touch();ui()}
   }finally{occupe=false}
   return{ok,atomique:!!opt.atomique,etapes:res,annule:!ok&&!!opt.atomique}
@@ -102,7 +102,7 @@ const CORE=(()=>{
   const lim=opt.limite>0?opt.limite:300;
   const asmL=Object.keys(asms).map(id=>({id:+id,nom:asms[id].n,parent:asms[id].par==null?null:+asms[id].par,pieces:piecesOf(+id).length}));
   const col=(()=>{try{return collisions().slice(0,20).map(c=>({a:c.a.name,b:c.b.name,penetration_mm:Math.round(c.pen)}))}catch(e){return[]}})();
-  const mat=(()=>{try{const b=bomData();return{bois_rond_m:r1c(b.tl),assemblages:b.nops,corde_m:r1c(b.rope),clous_cavaliers:b.cav,lignes:bomLines()}}catch(e){return null}})();
+  const mat=(()=>{try{const b=bomData();return{bois_rond_m:r1c(b.tl),claies_m:r1c(b.cl),assemblages:b.nops,corde_m:r1c(b.rope),clous_cavaliers:b.cav,lignes:bomLines()}}catch(e){return null}})();
   let boite=null;try{if(objs.length){const[mn,mx]=bounds(objs);boite={min:mn.map(r1c),max:mx.map(r1c),dimensions:mx.map((v,i)=>r1c(v-mn[i]))}}}catch(e){}
   return{application:'SoLeadWorks',identifiant:'cathia',version:VERSION,projet:{titre:meta.titre,auteur:PREF.auteur||'',date:meta.date},unite_affichage:PREF.unit,
    espace:espaceActuel(),mode_expert:expert,nombre_de_pieces:objs.length,pieces:L.slice(0,lim),pieces_tronquees:L.length>lim,assemblages:asmL,
@@ -114,8 +114,8 @@ const CORE=(()=>{
  const espaceActuel=()=>{const k=Object.keys(ESPACES).find(k=>ESPACES[k]==viewTab);return k||'modele'};
  /* ---------- commandes : projet ---------- */
  def('projet.resume','Résumé du projet','Projet','Titre, nombre de pièces, encombrement, collisions et liste du matériel.',{limite:T.int('nombre de pièces à détailler (300 par défaut)',{min:1,max:2000})},p=>etat(p),{lecture:true});
- def('projet.nouveau','Nouveau projet vide','Projet','Efface le projet en cours (annulable avec edition.annuler).',{},()=>{load({objs:[]});afterLoad();return{pieces:0}},{espace:'modele'});
- def('projet.charger','Charger un projet','Projet','Remplace le projet par des données SoLeadWorks (objet obtenu avec projet.exporter).',{donnees:T.obj('données du projet',{required:true})},p=>{if(!Array.isArray(p.donnees.objs))fail('« donnees » n’est pas un projet CathIA (il manque « objs »)');load(p.donnees);afterLoad();return{pieces:objs.length}},{espace:'modele'});
+ def('projet.nouveau','Nouveau projet vide','Projet','Efface le projet en cours (annulable avec edition.annuler).',{},()=>{remplacer({objs:[]},'Nouveau projet');return{pieces:0}},{espace:'modele'});
+ def('projet.charger','Charger un projet','Projet','Remplace le projet par des données SoLeadWorks (objet obtenu avec projet.exporter).',{donnees:T.obj('données du projet',{required:true})},p=>{if(!Array.isArray(p.donnees.objs))fail('« donnees » n’est pas un projet SoLeadWorks (il manque « objs »)');remplacer(p.donnees,'Projet chargé');return{pieces:objs.length}},{espace:'modele'});
  def('projet.exporter','Exporter le projet (données)','Projet','Renvoie les données complètes du projet, à ranger ou à recharger plus tard.',{},()=>({donnees:JSON.parse(JSON.stringify(serial(),(k,v)=>k=='g'?undefined:v))}),{lecture:true});
  def('projet.informations','Titre et cartouche','Projet','Titre, dessinateur, référence du plan, échelle.',{titre:T.str('titre du projet'),designation:T.str('dessiné par'),reference:T.str('référence du plan'),echelle:T.str('échelle')},p=>{const M={titre:'titre',designation:'des',reference:'ref',echelle:'ech'};Object.keys(M).forEach(k=>{if(p[k]!==undefined)meta[M[k]]=p[k]});projLbl();return{projet:{...meta}}});
  def('projet.parametres','Réglages','Projet','Unité d’affichage, pas de déplacement et de rotation, aimant.',{unite:T.choix('unité des longueurs affichées',['cm','mm']),pas_deplacement_mm:T.choix('pas de déplacement',['1','5','10','50','100']),pas_rotation_deg:T.choix('pas de rotation',['1','5','15','45','90']),aimant:T.bool('déplacements et rotations par pas')},p=>{if(p.unite)PREF.unit=p.unite;if(p.pas_deplacement_mm)stepT=+p.pas_deplacement_mm;if(p.pas_rotation_deg)stepR=+p.pas_rotation_deg;if(p.aimant!==undefined)snapOn=p.aimant;try{savePrefs()}catch(e){}buildRibbon();return{unite:PREF.unit,pas_deplacement_mm:stepT,pas_rotation_deg:stepR,aimant:snapOn}});
@@ -129,25 +129,26 @@ const CORE=(()=>{
   const o=mkObj(p.forme,pp,null,p.nom||null,/^#[0-9a-f]{6}$/i.test(p.couleur||'')?p.couleur:'#b8bcc4',p.position||freeSpot());if(!okp(o)){rmObjs([o]);fail('Dimensions impossibles pour cette forme.')}select([o]);return{id:o.id,nom:o.name,description:descOf(o,1)}},{espace:'modele'});
  def('piece.formes','Formes disponibles','Pièces','Liste des formes de base et de leurs dimensions (en mm).',{},()=>({formes:Object.keys(SPEC).filter(k=>SPEC[k].f.length).map(k=>({forme:k,nom:SPEC[k].n,dimensions:SPEC[k].f.map(f=>({cle:f[0],nom:f[1],defaut:SPEC[k].d[f[0]]}))}))}),{lecture:true});
  def('piece.ajouter_courbe','Ajouter une claie ou une gaule courbe','Pièces','Tube lissé qui passe par des points ; une gaule conique est possible. Avertit si le rayon de courbure est trop faible.',{nom:T.str('nom'),points:T.pts('points de passage',{required:true}),diametre_debut:T.num('diamètre au début, en mm (8 à 20)',{required:true,min:8,max:20}),diametre_fin:T.num('diamètre à la fin, en mm (8 à 20)',{min:8,max:20})},p=>{
-  const P=p.points,d0=p.diametre_debut,d1=p.diametre_fin||d0;const o=mkObj('courbe',{pts:P.map(q=>sub(q,P[0])),d0,d1,len:0},null,p.nom||'Claie '+nid,'#b5894f',P[0],[0,0,0],0);select([o]);return{id:o.id,nom:o.name,longueur_mm:Math.round(o.p.len)}},{espace:'modele'});
+  const P=p.points,d0=p.diametre_debut,d1=p.diametre_fin||d0;if(P.reduce((t,q,i)=>i?t+len(sub(q,P[i-1])):0,0)<10)fail('La claie est trop courte : donnez des points écartés d’au moins 10 mm.');const o=mkObj('courbe',{pts:P.map(q=>sub(q,P[0])),d0,d1,len:0},null,p.nom||'Claie '+nid,'#b5894f',P[0],[0,0,0],0);select([o]);return{id:o.id,nom:o.name,longueur_mm:Math.round(o.p.len)}},{espace:'modele'});
  def('piece.modifier','Modifier une pièce','Pièces','Change le nom, les dimensions (diamètre, longueur ou toute dimension de la forme) ou les extrémités d’une traverse.',{piece:T.piece('pièce à modifier',{required:true}),nom:T.str('nouveau nom'),diametre:T.num('diamètre en mm (traverse)',{min:10,max:600}),longueur:T.num('longueur en mm (traverse)',{min:30}),de:T.pt('nouvelle première extrémité (traverse)'),vers:T.pt('nouvelle seconde extrémité (traverse)'),dimensions:T.obj('autres dimensions en mm, selon la forme (voir piece.formes)'),couleur:T.str('couleur #rrggbb')},p=>{
-  const o=p.piece;if(p.nom)o.name=p.nom;if(/^#[0-9a-f]{6}$/i.test(p.couleur||'')){o.color=p.couleur;mk(o)}
+  const o=p.piece;if(p.nom&&p.nom.trim())o.name=p.nom.trim();if(/^#[0-9a-f]{6}$/i.test(p.couleur||'')){o.color=p.couleur;mk(o)}
   if(o.type=='trav'){if(p.diametre)o.p.d=p.diametre;if(p.longueur)o.p.L=p.longueur;if(p.de||p.vers){const A=p.de||axisOf(o).p0,B=p.vers||axisOf(o).p1;if(len(sub(B,A))<30)fail('Longueur trop faible');o.pos=[...A];o.rot=eul(sub(B,A));o.p.L=len(sub(B,A))}}
   if(p.dimensions&&Object.keys(p.dimensions).length){const S=SPEC[o.type];if(!S||!S.f.length)fail('Cette pièce n’a pas de dimensions réglables.');const old={...o.p};Object.keys(p.dimensions).forEach(k=>{if(!S.f.some(f=>f[0]==k)&&!['ch','fi'].includes(k))fail('Dimension inconnue « '+k+' ». Dimensions : '+S.f.map(f=>f[0]).join(', '));o.p[k]=nombre(p.dimensions[k],k)});if(!okp(o)){o.p=old;fail('Dimensions impossibles pour cette pièce.')}}
   if(p.diametre||p.longueur||p.de||p.vers||p.dimensions){o.g=build(o);mk(o);if(o.type=='trav')regenJoints([o]);gzCenter();dlBuild()}
   return{id:o.id,nom:o.name,description:descOf(o,1)}},{espace:'modele'});
  def('piece.deplacer','Déplacer une pièce','Pièces','Déplace (dx, dy, dz) ou place (x, y, z) une ou plusieurs pièces, avec leurs pièces assemblées.',{pieces:T.pieces('pièces à déplacer',{required:true,min:1}),dx:T.num('déplacement en X (mm)'),dy:T.num('déplacement en Y (mm)'),dz:T.num('déplacement en Z (mm)'),x:T.num('position X absolue (mm)'),y:T.num('position Y absolue (mm)'),z:T.num('position Z absolue (mm)')},p=>{
   const L=p.pieces,ref=L[0],d=[0,1,2].map(i=>{const a=['x','y','z'][i],r=['dx','dy','dz'][i];return p[a]!==undefined?p[a]-ref.pos[i]:(p[r]||0)});
-  L.forEach(o=>{if(o.type=='lash'||o.type=='ph'||o.type=='cavalier')return;o.pos=o.pos.map((v,i)=>v+d[i]);o.m.position.set(...o.pos)});gzCenter();return{deplacement:d.map(r1c)}},{espace:'modele'});
+  /* comme à la souris : les pièces assemblées suivent */
+  select(L);const S=moveTargets();S.forEach(o=>{if(o.type=='lash'){(o.p.parts||[]).forEach(s=>s.c=s.c.map((v,i)=>v+d[i]));(o.p.paths||[]).forEach(q=>q.pts=q.pts.map(v=>v.map((x,i)=>x+d[i])));mk(o)}else if(o.type=='ph'){o.p.segs.forEach(s=>s.forEach(v=>d.forEach((x,i)=>v[i]+=x)));mk(o)}else{o.pos=o.pos.map((v,i)=>v+d[i]);o.m.position.set(...o.pos)}});gzCenter();return{deplacement:d.map(r1c),pieces_deplacees:S.length}},{espace:'modele'});
  def('piece.tourner','Tourner une pièce','Pièces','Fixe l’orientation (degrés) d’une pièce : rotation autour de X, Y, Z.',{piece:T.piece('pièce',{required:true}),rx:T.num('angle autour de X (°)'),ry:T.num('angle autour de Y (°)'),rz:T.num('angle autour de Z (°)')},p=>{const o=p.piece;if(['lash','ph','cavalier'].includes(o.type))fail('Cette pièce ne peut pas être tournée directement.');['rx','ry','rz'].forEach((k,i)=>{if(p[k]!==undefined)o.rot[i]=p[k]});o.m.rotation.set(...o.rot.map(d=>d*D));gzCenter();return{rotation_deg:o.rot.map(r1c)}},{espace:'modele'});
- def('piece.supprimer','Supprimer des pièces','Pièces','Supprime une ou plusieurs pièces (annulable).',{pieces:T.pieces('pièces à supprimer',{required:true,min:1})},p=>{const n=p.pieces.length;rmObjs(p.pieces);select([]);return{supprimees:n}},{espace:'modele'});
+ def('piece.supprimer','Supprimer des pièces','Pièces','Supprime une ou plusieurs pièces (annulable).',{pieces:T.pieces('pièces à supprimer',{required:true,min:1})},p=>{const n=p.pieces.length,B=brelagesDe(p.pieces);rmObjs(p.pieces);const R=B.filter(o=>objs.includes(o));if(R.length)rmObjs(R);select([]);return{supprimees:n}},{espace:'modele'});
  def('piece.dupliquer','Dupliquer des pièces','Pièces','Copie des pièces (avec leurs opérations).',{pieces:T.pieces('pièces à copier',{required:true,min:1}),decalage:T.pt('décalage de la copie, en mm')},p=>{
   const d=p.decalage||[200,0,0],L=cloneObjs(p.pieces,d[0],new Map(),null,true);L.forEach(o=>{if(GL.includes(o.type))return;o.pos=o.pos.map((v,i)=>v+(i?d[i]:0));o.m.position.set(...o.pos)});gzCenter();select(L);return{copies:L.map(o=>o.id)}},{espace:'modele'});
  def('piece.poser_au_sol','Poser au sol','Pièces','Descend la sélection pour que sa face basse touche le sol.',{pieces:T.pieces('pièces à poser',{required:true,min:1})},p=>{select(p.pieces);toGround();return{ok:true}},{espace:'modele'});
  /* ---------- assemblages ---------- */
  def('assemblage.creer','Assembler deux pièces','Assemblages','Tenon-mortaise, mi-bois, queue d’aronde ou chevilles entre deux pièces qui se touchent. Pour un tenon, « a » porte le tenon et « b » reçoit la mortaise.',{type:T.choix('type d’assemblage',['hache','scie','plat','platscie','mibois','aronde1','aronde2','cheville'],{required:true}),a:T.piece('pièce qui porte le tenon',{required:true}),b:T.piece('pièce qui reçoit',{required:true}),diametre:T.num('diamètre ou épaisseur en mm',{min:4,max:300}),profondeur_pct:T.num('mi-bois : profondeur de l’entaille en %',{min:10,max:90}),mortaise:T.choix('mortaise traversante ou borgne',['thru','blind'])},p=>{
   if(p.a===p.b)fail('Choisissez deux pièces différentes.');const A=p.a,B=p.b,k=p.type;let pl;
-  if(k=='mibois')pl=planMibois(A,B,{pc:p.profondeur_pct||50});else if(k=='cheville')pl=planCheville([A,B],{d:p.diametre||20});else if(k.startsWith('aronde'))pl=planTenon(A,B,{style:'aronde',typ:+k.slice(6)||1,d:p.diametre||undefined});else pl=planTenon(A,B,{style:k,d:p.diametre||undefined,mort:p.mortaise=='blind'?'blind':'thru'});
+  if(k=='mibois')pl=planMibois(A,B,{pc:p.profondeur_pct||50});else if(k=='cheville')pl=planCheville([A,B],{d:p.diametre||20});else{const o=kindOpt(k);if(p.diametre)o.d=p.diametre;if(!k.startsWith('aronde'))o.mort=p.mortaise=='blind'?'blind':'thru';pl=planTenon(A,B,o)}
   applyPlan(pl);select([A,B]);return{assemblage:pl.title||'Assemblage',avertissements:pl.warn||[]}},{espace:'modele'});
  def('assemblage.serie','Répéter en série','Assemblages','Répète une pièce en ligne (pas en mm) ou en cercle (angle en degrés). « nombre » compte l’original.',{piece:T.piece('pièce à répéter',{required:true}),type:T.choix('type de série',['lineaire','circulaire'],{required:true}),nombre:T.int('nombre total d’exemplaires',{required:true,min:2,max:200}),direction:T.choix('direction (linéaire)',['X','Y','Z']),pas:T.num('pas entre deux exemplaires, mm (linéaire)'),inverser:T.bool('sens inverse'),axe:T.choix('axe de rotation (circulaire)',['X','Y','Z']),angle:T.num('angle total en degrés (circulaire)'),centre:T.pt('centre de rotation')},p=>{
   const o=p.piece,circ=p.type=='circulaire',[mn,mx]=bounds([o]),c=p.centre||mn.map((v,k)=>(v+mx[k])/2);
@@ -159,8 +160,8 @@ const CORE=(()=>{
  def('assemblage.degrouper','Dégrouper','Assemblages','Défait un assemblage de l’arborescence (les pièces restent).',{assemblage:T.int('identifiant de l’assemblage',{required:true})},p=>{if(!asms[p.assemblage])fail('Assemblage introuvable : '+p.assemblage);select([],p.assemblage);ungroup();return{ok:true}},{espace:'modele'});
  def('modele.lister','Meubles de référence','Modèles','Meubles prêts à régler et à construire (établi, banc, table, étagère…), avec leurs réglages.',{},()=>({modeles:Object.keys(EXN).map(k=>({modele:k,nom:EXN[k],reglages:(EXQ[k]||[]).map(([id,l,v,t,o])=>({cle:id,nom:l,defaut:v,type:t||'number',choix:o}))}))}),{lecture:true});
  def('modele.creer','Construire un meuble de référence','Modèles','Construit un meuble complet avec ses assemblages. Réglages : voir modele.lister.',{modele:T.choix('modèle',Object.keys(EXN),{required:true}),reglages:T.obj('réglages (clés de modele.lister) ; les autres gardent leur valeur par défaut')},p=>{
-  const k=p.modele,V={};(EXQ[k]||[]).forEach(([id,,v])=>V[id]=v);Object.assign(V,p.reglages||{});
-  const q=exQ(k,V);EXSTY=q.ten||'hache';EXMBO=q.asm=='mibois';const ox=solids().length?freeSpot()[0]+400:0,a=newAsm(EXN[k]);
+  const k=p.modele,V={};(EXQ[k]||[]).forEach(([id,,v])=>V[id]=v);const inconnus=Object.keys(p.reglages||{}).filter(x=>x!='ov'&&!(x in V));if(inconnus.length)fail('Réglage inconnu : '+inconnus.join(', ')+'. Réglages de « '+k+' » : '+Object.keys(V).join(', '));Object.assign(V,p.reglages||{});
+  const q=exQ(k,V);EXSTY=q.ten||'hache';EXMBO=q.asm=='mibois';const ox=solids().length?freeSpot()[0]+400:0,a=newAsm(EXN[k]);a.modele={k,V:{...q},ox};
   batch(()=>EXB[k]((x,y,z)=>[x+ox,y,z],a,q));select([],null);if(PREF.theme)applyTheme(PREF.theme,piecesOf(a.id));libPlan(a,EXN[k]);selAsm(a.id);fit();return{assemblage:{id:a.id,nom:EXN[k]},pieces:piecesOf(a.id).length}},{espace:'modele'});
  /* ---------- sélection, vues, espaces ---------- */
  def('selection.definir','Sélectionner','Sélection','Sélectionne des pièces (liste vide : tout désélectionner).',{pieces:T.pieces('pièces à sélectionner')},p=>{select(p.pieces||[]);return{selection:sel.map(o=>o.id)}},{lecture:true,espace:'modele'});
@@ -175,7 +176,7 @@ const CORE=(()=>{
  def('edition.retablir','Rétablir','Édition','Rétablit la modification annulée.',{},()=>{redo()},{lecture:true});
  /* ---------- contrôles ---------- */
  def('controle.collisions','Collisions','Contrôle','Liste les pièces qui se traversent.',{},()=>{const c=collisions();return{nombre:c.length,collisions:c.slice(0,50).map(x=>({a:x.a.name,b:x.b.name,penetration_mm:Math.round(x.pen)}))}},{lecture:true});
- def('controle.materiel','Liste du matériel','Contrôle','Quantités de bois rond, assemblages, corde, clous cavaliers, et lignes de la liste.',{},()=>{const b=bomData();return{bois_rond_m:r1c(b.tl),assemblages:b.nops,corde_m:r1c(b.rope),clous_cavaliers:b.cav,lignes:bomLines()}},{lecture:true});
+ def('controle.materiel','Liste du matériel','Contrôle','Quantités de bois rond, assemblages, corde, clous cavaliers, et lignes de la liste.',{},()=>{const b=bomData();return{bois_rond_m:r1c(b.tl),claies_m:r1c(b.cl),assemblages:b.nops,corde_m:r1c(b.rope),clous_cavaliers:b.cav,lignes:bomLines()}},{lecture:true});
  def('controle.stabilite','Stabilité','Contrôle','Analyse la mobilité du montage (degrés de liberté des assemblages).',{},()=>{let t='';try{t=mobiliteTxt(mobilite())}catch(e){fail('Analyse impossible : '+e.message)}return{analyse:String(t).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()}},{lecture:true});
  /* ---------- mise en plan et exports ---------- */
  def('plan.disposition_auto','Plan : projections automatiques','Plan','Crée la mise en plan avec les vues du modèle, disposées automatiquement.',{},()=>{if(!solids().length)fail('Créez d’abord des pièces en 3D.');planOn=true;tabClick('Mise en plan');autoViews();return{pages:pages.length}});

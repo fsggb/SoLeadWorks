@@ -14,7 +14,8 @@ addEventListener('unhandledrejection',function(e){__boot.errs.push(String(e.reas
 __boot.show=function(){var f=document.getElementById('fatal');if(!f||__boot.shown)return;var bt=document.getElementById('boot');if(bt)bt.remove();__boot.shown=1;var lib=__boot.errs.some(function(x){return /Chargement impossible/.test(x)});
  document.getElementById('fm').innerHTML=lib?'<p>Les bibliothèques 3D n’ont pas pu être chargées : la connexion internet est peut-être coupée ou filtrée.</p><p>Votre travail enregistré sur cet appareil n’est pas touché. Vérifiez la connexion, puis rechargez la page.</p>':'<p>Un incident a interrompu le démarrage. Votre travail enregistré sur cet appareil n’est pas touché.</p><p>Rechargez la page ; si cela recommence, utilisez « Récupérer mon projet » pour en garder une copie.</p>';
  document.getElementById('fd').textContent=__boot.errs.join('\n');f.classList.add('on')};
-__boot.save=function(){try{var t=localStorage.getItem('cathia.projet.v2');if(!t){alert('Aucun projet enregistré sur cet appareil.');return}var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='cathia-sauvegarde.json';document.body.appendChild(a);a.click();a.remove()}catch(e){alert('Récupération impossible : '+e.message)}};
+__boot.save=function(){try{var t=localStorage.getItem('cathia.projet.v2')||localStorage.getItem('cathia.projet.v2.abime');if(!t){alert('Aucun projet enregistré sur cet appareil.');return}var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='soleadworks-sauvegarde.slw.json';document.body.appendChild(a);a.click();a.remove()}catch(e){alert('Récupération impossible : '+e.message)}};
+__boot.vide=function(){try{var k='cathia.projet.v2',t=localStorage.getItem(k);if(t){localStorage.setItem(k+'.abime',t);localStorage.removeItem(k)}}catch(e){}location.reload()};
 addEventListener('load',function(){setTimeout(function(){if(!__boot.ok){if(!__boot.errs.length)__boot.errs.push('Le programme ne s’est pas terminé.');__boot.show()}},1500)});
 </script>
 </head><body>
@@ -41,8 +42,8 @@ addEventListener('load',function(){setTimeout(function(){if(!__boot.ok){if(!__bo
 <div id="say" role="status" aria-live="polite"></div>
 <div id="cm"></div><input id="ed"><div id="md" role="dialog" aria-modal="true"><div id="mb"></div></div>
 <input type="file" id="fo" accept=".json,.svg,.html,.htm,.xhtml,.xht,application/json,image/svg+xml,text/html,application/xhtml+xml" hidden>
-<div id="fatal" role="alertdialog" aria-labelledby="ft"><div class="box"><h1 id="ft">SoLeadWorks n’a pas pu démarrer</h1><div id="fm"></div><p><button class="p" onclick="location.reload()">Recharger la page</button> <button onclick="__boot.save&&__boot.save()">Récupérer mon projet</button></p><details><summary>Détails techniques</summary><pre id="fd"></pre></details></div></div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@jscad/modeling@2.12.3/dist/jscad-modeling.min.js"></script>
+<div id="fatal" role="alertdialog" aria-labelledby="ft"><div class="box"><h1 id="ft">SoLeadWorks n’a pas pu démarrer</h1><div id="fm"></div><p><button class="p" onclick="location.reload()">Recharger la page</button> <button onclick="__boot.save&&__boot.save()">Récupérer mon projet</button> <button onclick="__boot.vide()">Démarrer avec un projet vide</button></p><details><summary>Détails techniques</summary><pre id="fd"></pre></details></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@jscad/modeling@2.12.3/dist/jscad-modeling.min.js" crossorigin="anonymous"></script>
 <script>

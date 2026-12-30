@@ -51,7 +51,7 @@ let FV=null;
 function closeForeign(){if(!FV)return;if(FV.url)URL.revokeObjectURL(FV.url);FV.el.remove();FV=null}
 function openForeign(t,name){closeForeign();const xml=/^\s*<\?xml/i.test(t)||/\.xht(ml)?$/i.test(name||''),el=document.createElement('div');
  el.style.cssText='position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;flex-direction:column';
- el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:var(--pn);border-bottom:1px solid var(--bd)"><span style="flex:1;min-width:240px"><b>Lecture seule.</b> « ${esc(name||'modèle')} » n’a pas été créé par CathIA : c’est un modèle qui ne peut pas être modifié ici. Vous pouvez le consulter, ou le télécharger.</span><button id="fv_d">Télécharger</button><button class="p" id="fv_c">Fermer</button></div><iframe id="fv_f" sandbox="allow-scripts allow-popups" style="flex:1;border:0;background:#fff;width:100%"></iframe>`;
+ el.innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:var(--pn);border-bottom:1px solid var(--bd)"><span style="flex:1;min-width:240px"><b>Lecture seule.</b> « ${esc(name||'modèle')} » n’a pas été créé par SoLeadWorks : c’est un modèle qui ne peut pas être modifié ici. Vous pouvez le consulter, ou le télécharger.</span><button id="fv_d">Télécharger</button><button class="p" id="fv_c">Fermer</button></div><iframe id="fv_f" sandbox="allow-scripts allow-popups" style="flex:1;border:0;background:#fff;width:100%"></iframe>`;
  document.body.appendChild(el);FV={el,url:null};const fr_=el.querySelector('#fv_f');
  if(xml){FV.url=URL.createObjectURL(new Blob([t],{type:'application/xhtml+xml'}));fr_.src=FV.url}else fr_.srcdoc=t;
  el.querySelector('#fv_c').onclick=closeForeign;el.querySelector('#fv_d').onclick=()=>save((name||'modele')+(/\.(x?html?)$/i.test(name||'')?'':'.html'),t,xml?'application/xhtml+xml':'text/html');
@@ -76,11 +76,11 @@ function planSvgs(s){if(!hasPlan())return[];savePage();const out=[],n=pages.filt
   out.push({n:s+'.plan'+(n>1?'-'+(out.length+1):'')+'.svg',svg:svg.replace(/^(<svg[^>]*>)/,'$1<metadata id="cathia-plan"><![CDATA['+js+']]></metadata>')})});return out}
 function svgBody(t){const root=/<svg\b([^>]*)>/i.exec(t);if(!root)return null;const vb=/viewBox="([^"]+)"/i.exec(root[1]),w=vb?vb[1].trim().split(/[\s,]+/).map(Number):null;
  let inner=t.slice(root.index+root[0].length,t.lastIndexOf('</svg>'));inner=inner.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<metadata[\s\S]*?<\/metadata>/gi,'').replace(/\son\w+="[^"]*"/gi,'').replace(/\son\w+='[^']*'/gi,'').replace(/(xlink:href|href)="javascript:[^"]*"/gi,'');
- const W=w&&w[2]>0?w[2]:420;return'<g transform="scale('+(420/W).toFixed(5)+')">'+inner+'</g>'}
+ const W=w&&w[2]>0?w[2]:420;return'<g transform="scale('+(420/W).toFixed(5)+')">'+svgPropre(inner)+'</g>'}
 function importSvg(t,name){const m=/<metadata id="cathia-plan"><!\[CDATA\[([\s\S]*?)\]\]><\/metadata>/.exec(t);ensurePages();savePage();
- if(m){let d;try{d=JSON.parse(m[1])}catch(e){return msg('Ce plan CathIA est illisible.',6000)}if(!d||d.app!='cathia'||!d.page)return msg('Ce plan CathIA est illisible.',6000);
+ if(m){let d;try{d=JSON.parse(m[1])}catch(e){return msg('Ce plan SoLeadWorks est illisible.',6000)}if(!d||d.app!='cathia'||!d.page)return msg('Ce plan SoLeadWorks est illisible.',6000);
   if(!solids().length)return msg('Ouvrez d’abord le modèle 3D (le fichier .html du même projet), puis ce plan : il s’applique au modèle ouvert.',9000);
-  const p=d.page;pages.push({name:p.name||'Plan',made:true,bg:p.bg,views:p.views||[],dims:p.dims||[],texts:p.texts||[],shots:p.shots||[],nom:Object.assign(newNom(),p.nom||{})});
+  const p={...pageSaine(d.page,pages.length),made:true};{/* identifiants neufs : ceux du fichier existent peut-être déjà dans ce projet */const V=new Map();p.views.forEach(w=>{V.set(w.id,vid);w.id=vid++;if(w.dv)DIRS[w.k]=['Vue utilisateur',w.dv]});p.dims.forEach(x=>{x.v=V.get(x.v);x.id=did++});p.texts.forEach(x=>x.id=tid++);p.shots.forEach(x=>x.id=sid++)}pages.push(p);
   const all=pages.flatMap(x=>x.views),ad=pages.flatMap(x=>x.dims),at=pages.flatMap(x=>x.texts);vid=Math.max(vid,...all.map(w=>w.id+1));did=Math.max(did,...ad.map(x=>x.id+1));tid=Math.max(tid,...at.map(x=>x.id+1))}
  else{const body=svgBody(t);if(!body)return msg('Fichier SVG invalide.',6000);pages.push({name:(name||'Dessin').replace(/\.svg$/i,''),made:true,bg:body,views:[],dims:[],texts:[],shots:[],nom:{...newNom(),show:false}})}
  planOn=true;tabClick('Mise en plan');loadPage(pages.length-1);msg(m?'Plan ajouté : vous pouvez le modifier comme les autres pages.':'Dessin SVG importé comme fond de page : ajoutez-y vues, cotes et textes.',7000)}
@@ -102,13 +102,14 @@ async function projFiles(name,withPdf){const s=slug(name),F=[{n:s+'.slw.html',m:
 const b64of=d=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.readAsDataURL(d instanceof Blob?d:new Blob([d]))});
 const fillPh=(t,id)=>t.replace(/@@CATHIA_ID@@/g,id||'').replace(/@@CATHIA_APP@@/g,CLOUD.app||'');
 const withB=async(F,id)=>{const o=[];for(const f of F)o.push({n:f.n,m:f.m,b:f.b||await b64of(new Blob([id!=null?fillPh(f.t,id):f.t],{type:f.m}))});return o};
-async function planPdfBlob(px=2000){const P=[];for(const s of allDocs()){const c=await svgCanvas(s,px),b=await toBlob(c,'image/jpeg',.9);P.push({u:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height})}return pdfFromJpegs(P,1190.55,841.89)}
+async function planPdfBlob(px=2000){const P=[];for(const s of allDocs()){const c=await svgCanvas(s,px),b=await toBlob(c,'image/jpeg',.9);P.push({u:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height})}return pdfFromJpegs(P,...pdfFeuille())}
 
 /* ----- Drive de l'utilisateur (API REST, jeton Google côté navigateur : le serveur ne voit jamais ces fichiers) ----- */
 const DAPI='https://www.googleapis.com/drive/v3/files',DUP='https://www.googleapis.com/upload/drive/v3/files',qq=s=>String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-async function dr(url,o={}){const t=driveTok();if(!t)throw new Error('DRIVE_EXP');const r=await fetch(url,{...o,headers:{Authorization:'Bearer '+t,...(o.headers||{})}});
- if(r.status==401){AUTH.at=null;throw new Error('DRIVE_EXP')}if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('Drive : '+(m||r.status))}return r}
-const djson=async(url,o)=>(await dr(url,o)).json();
+async function dr(url,o={}){const t=driveTok();if(!t)throw new Error('DRIVE_EXP');let r;try{r=await fetch(url,{...o,headers:{Authorization:'Bearer '+t,...(o.headers||{})}})}catch(e){throw new Error('Google Drive est injoignable : vérifiez la connexion internet.')}
+ if(r.status>=500)throw new Error('Google Drive est momentanément indisponible. Réessayez dans un instant.');
+ if(r.status==401){AUTH.at=null;throw new Error('DRIVE_EXP')}if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(/quota/i.test(m)?'Votre Google Drive est plein : libérez de la place, puis réessayez.':'Google Drive : '+(m||r.status))}return r}
+const djson=async(url,o)=>{const r=await dr(url,o);try{return await r.json()}catch(e){throw new Error('Google Drive a renvoyé une réponse illisible. Réessayez.')}};
 function withDrive(fn){const again=()=>driveAuth().then(()=>fn());if(!driveTok())return again();return fn().catch(e=>{if(e.message=='DRIVE_EXP')return again();throw e})}
 const dkids=async(id,extra='')=>(await djson(DAPI+'?fields=files(id,name)&pageSize=100&q='+encodeURIComponent(`'${id}' in parents and trashed=false${extra}`))).files||[];
 async function dfolder(name,parent,desc){let f=(await dkids(parent,` and name='${qq(name)}' and mimeType='application/vnd.google-apps.folder'`))[0];
@@ -119,8 +120,12 @@ async function dput(parent,old,f,b64){const bd='cathia'+Math.random().toString(3
  await dr(DUP+(old?'/'+old.id:'')+'?uploadType=multipart&fields=id',{method:old?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body})}
 const dname=n=>String(n).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'Projet';
 const dread=b=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)});
-function driveSave(name,fiche,pdf){return withDrive(async()=>{const root=await dfolder('CathIA','root'),pf=await dfolder(dname(name)+'.cathia',root.id,JSON.stringify({fiche})),F=await projFiles(name,pdf),old=await dkids(pf.id);
-  for(const f of F)await dput(pf.id,old.find(o=>o.name==f.n),f,f.b||await b64of(new Blob([fillPh(f.t,pf.id)],{type:f.m})));CLOUD.id=pf.id;return{id:pf.id,name:dname(name)}})}
+let drvFile=Promise.resolve();
+function driveSave(name,fiche,pdf){return drvFile=drvFile.catch(()=>{}).then(()=>withDrive(async()=>{const root=await dfolder('CathIA','root');
+ /* un autre projet porte déjà ce nom : on en crée un « (2) » au lieu de l'écraser */
+ let nom=dname(name);for(let k=2;k<50;k++){const f=(await dkids(root.id,` and name='${qq(nom+'.cathia')}' and mimeType='application/vnd.google-apps.folder'`))[0];if(!f||f.id===CLOUD.id)break;nom=dname(name)+' ('+k+')'}
+ const pf=await dfolder(nom+'.cathia',root.id,JSON.stringify({fiche})),F=await projFiles(name,pdf),old=await dkids(pf.id);
+  for(const f of F)await dput(pf.id,old.find(o=>o.name==f.n),f,f.b||await b64of(new Blob([fillPh(f.t,pf.id)],{type:f.m})));CLOUD.id=pf.id;if(H[Hi])H[Hi].s.cl=nuage();try{localStorage.setItem(KEY+'.drive',pf.id)}catch(e){}return{id:pf.id,name:nom}}))}
 const driveList=()=>withDrive(async()=>(await djson(DAPI+'?fields=files(id,name,modifiedTime,description)&orderBy=modifiedTime%20desc&pageSize=100&q='+encodeURIComponent("mimeType='application/vnd.google-apps.folder' and name contains '.cathia' and trashed=false"))).files.filter(f=>/\.cathia$/i.test(f.name)).map(f=>{let fi=null;try{fi=JSON.parse(f.description||'{}').fiche||null}catch(e){}return{id:f.id,name:f.name.replace(/\.cathia$/i,''),date:new Date(f.modifiedTime).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}),fiche:fi}}));
 async function driveThumb(id){try{const f=(await dkids(id,` and name='vignette.jpg'`))[0];return f?await dread(await (await dr(DAPI+'/'+f.id+'?alt=media')).blob()):''}catch(e){return''}}
 const driveRead=id=>withDrive(async()=>{const f=(await dkids(id)).find(x=>/\.(slw|cathia)\.html$/i.test(x.name))||(await dkids(id)).find(x=>/\.x?html?$/i.test(x.name));if(!f)throw new Error('Aucun modèle 3D dans ce dossier.');return await (await dr(DAPI+'/'+f.id+'?alt=media')).text()});
@@ -130,14 +135,14 @@ function saveCloud(pub){if(!objs.length)return msg('Rien à enregistrer pour l�
  
  ficheDlg(pub?'Proposer à la communauté':'Enregistrer dans mon Drive',!!pub,(name,fiche,pdf)=>pub?proposeCommunity(name,fiche):cloudSend(name,fiche,pdf,false))}
 async function cloudSend(name,fiche,pdf,pub){msg('Enregistrement en cours…',25000);try{meta.titre=name;meta.fiche=fiche;let r;
- if(pub){const F=await withB(await projFiles(name,pdf));r=await gcall('publishModel',AUTH.tok,name,F,fiche)}else r=await driveSave(name,fiche,pdf);
+ if(pub){const F=await withB(await projFiles(name,pdf));r=await gcall('publishModel',AUTH.tok,name,F,fiche)}else{r=await driveSave(name,fiche,pdf);if(r.name!==dname(name)){meta.titre=r.name;const t=document.getElementById('ptitle');if(t)t.value=r.name;msg('Un autre projet de votre Drive s’appelle déjà « '+name+' » : celui-ci est enregistré sous « '+r.name+' ».',9000,{kind:'warn'})}}
  touch();msg(pub?'Réalisation publiée dans la Communauté : '+r.name:'Projet enregistré dans votre Drive : CathIA › '+r.name+'.cathia',7000);if(pub&&libWhich=='com'&&document.body.classList.contains('lb'))libRefresh()}
  catch(e){msg('Échec : '+e.message,9000);if(/Session expirée/.test(e.message))authSet(null,AUTH.email)}}
 const shareModel=()=>saveCloud(true);
 /* Proposer un modèle : deux fichiers téléchargés (modèle + fiche), à déposer dans library/communaute/ du dépôt GitHub ; l'index est recalculé à la publication du site. */
 async function proposeCommunity(name,fiche){try{meta.titre=name;meta.fiche=fiche;const s=slug(name),fi={nom:name,desc:fiche.desc||'',type:fiche.type,tx:fiche.tx,dif:fiche.dif,u:fiche.u,par:fiche.par,h:fiche.h,date:new Date().toISOString().slice(0,10)};
  await save(s+'.slw.html',viewerHTML(true),'text/html');await save(s+'.fiche.json',JSON.stringify(fi,null,1),'application/json');touch();
- modal(`<h3>Presque terminé</h3><p>Deux fichiers viennent d’être téléchargés :</p><ul><li><b>${esc(s)}.slw.html</b> (le modèle)</li><li><b>${esc(s)}.fiche.json</b> (sa fiche)</li></ul><p>Déposez-les dans le dossier de la communauté du dépôt GitHub (compte GitHub nécessaire ; une demande de fusion est créée, l’équipe la valide) :</p><div class="r"><a class="btn p" target="_blank" rel="noopener" href="https://github.com/fsggb/CathIA/upload/main/library/communaute">Ouvrir le dépôt GitHub</a><button onclick="closeMd()">Fermer</button></div>`)}catch(e){msg('Échec : '+e.message,9000)}}
+ modal(`<h3>Presque terminé</h3><p>Deux fichiers viennent d’être téléchargés :</p><ul><li><b>${esc(s)}.slw.html</b> (le modèle)</li><li><b>${esc(s)}.fiche.json</b> (sa fiche)</li></ul><p>Déposez-les dans le dossier de la communauté du dépôt GitHub (compte GitHub nécessaire ; une demande de fusion est créée, l’équipe la valide) :</p><div class="r"><a class="btn p" target="_blank" rel="noopener" href="https://github.com/fsggb/SoLeadWorks/upload/main/library/communaute">Ouvrir le dépôt GitHub</a><button onclick="closeMd()">Fermer</button></div>`)}catch(e){msg('Échec : '+e.message,9000)}}
 const projCard=f=>`<div class="lbc" onclick="gasOpen('${f.id}','${esc(f.name).replace(/'/g,'’')}')" style="position:relative"><img data-dth="${f.id}" alt=""><div><b>${esc(f.name)}</b><br><small>${esc(ficheLine(f.fiche))}</small><br><small class="mu">${esc(f.date)}</small></div><button class="dg" title="Mettre à la corbeille" style="position:absolute;top:6px;right:6px;padding:2px 8px" onclick="event.stopPropagation();gasDel('${f.id}')">✕</button></div>`;
 async function openDrive(){if(!gasOK())return;msg('Lecture de votre Drive…',15000);try{const L=await driveList();
  modal(`<h3>Mes projets <small class="mu">${esc(AUTH.email||'')}</small></h3>${L.length?`<div class="lbg" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${L.map(projCard).join('')}</div>`:'<p class="mu">Aucun projet enregistré dans votre Drive pour l’instant : utilisez Fichier › Enregistrer.</p>'}<div class="r"><button onclick="closeMd()">Fermer</button></div>`);$('#mb').classList.add('wide');
@@ -193,5 +198,6 @@ async function openShared(w,id,name){msg('Ouverture…');try{const it=(LIBDATA[w
 function rateIt(id,n){needAuth(async()=>{try{const r=await gcall('rateModel',AUTH.tok,id,n),it=(LIBDATA.community||[]).find(x=>x.id==id);if(it){it.avg=r.avg;it.n=r.n;it.my=r.my}if(document.body.classList.contains('lb'))libRender();msg('Merci pour votre note.')}catch(e){msg(e.message,6000)}})}
 function delPub(id){modal(`<h3>Retirer cette réalisation ?</h3><p class="mu">Il disparaît de la bibliothèque publique (son historique reste dans le dépôt).</p><div class="r"><button class="dg" id="dp_y">Retirer</button><button onclick="closeMd()">Annuler</button></div>`);$('#dp_y').onclick=async()=>{try{await gcall('deleteModel',AUTH.tok,id);closeMd();libRefresh();msg('Réalisation retirée.')}catch(e){closeMd();msg(e.message,7000)}}}
 function libTabBtn(){const t=viewTab=='Bibliothèque de modèles'?'Meubles de référence':viewTab=='Modèles partagés'?'Réalisations partagées':'';return t?`<button class="p" onclick="tabClick('${viewTab}')">${t}<span class="px" title="Fermer" onclick="event.stopPropagation();tabClick('Créer')">✕</span></button>`:''}
+try{if(objs.length){CLOUD.id=localStorage.getItem(KEY+'.drive')||'';if(H[Hi])H[Hi].s.cl=nuage()}}catch(e){}
 cloudInit();
 if('serviceWorker' in navigator&&location.protocol=='https:'&&!inGas())navigator.serviceWorker.register('sw.js').catch(()=>{});
