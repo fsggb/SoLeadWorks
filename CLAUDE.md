@@ -32,3 +32,6 @@ Chacune de ces règles corrige un défaut réel, avec perte de travail possible.
 ## Noms
 Le produit s'appelle **SoLeadWorks**. Les clés `cathia.*`, `app:'cathia'`, `window.cathia`, `data-app="CathIA"` et le dossier Drive « CathIA »
 sont des identifiants : ne pas les renommer sans reprise des données existantes.
+
+## Versions publiées
+Changer `VERSION` et ajouter la section `## X.Y.Z (date)` dans `CHANGELOG.md` : `.github/workflows/release.yml` vérifie que `index.html` est bien construit, puis crée la version GitHub.
