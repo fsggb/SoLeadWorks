@@ -132,7 +132,7 @@ function buildRibbon(){
  const M=document.body.classList,cm=M.contains('dm')?tool:M.contains('sk')?sk.tool:'';
  if(!expert&&EXPERT_ONLY.includes(curTab))curTab=EXPERT_ONLY.includes(viewTab)?(viewTab='Créer'):curTab;
  if(!expert&&EXPERT_ONLY.includes(curTab))curTab='Créer';
- const act=(i,k)=>(k=='snap'&&snapOn)||(k=='hid'&&SHID())||(k=='axe'&&SAX())||(k=='dm3'&&showDims)||(k=='ortho'&&cam===camO)||(k=='ghost'&&ghost)||(k=='grid'&&gr.visible)||(k=='expert'&&expert)||(k=='nom'&&nom.show)||(k&&k==cm&&!['snap','hid','axe','dm3','ortho','ghost','grid','expert','nom'].includes(k));
+ const act=(i,k)=>(k=='snap'&&snapOn)||(k=='lune'&&NUIT())||(k=='hid'&&SHID())||(k=='axe'&&SAX())||(k=='dm3'&&showDims)||(k=='ortho'&&cam===camO)||(k=='ghost'&&ghost)||(k=='grid'&&gr.visible)||(k=='expert'&&expert)||(k=='nom'&&nom.show)||(k&&k==cm&&!['snap','hid','axe','dm3','ortho','ghost','grid','expert','nom'].includes(k));
  const inModel=MODEL_TABS.includes(viewTab)||viewTab=='Esquisse',own=!inModel&&!['Accueil','Bibliothèque de modèles','Modèles partagés'].includes(viewTab)&&TABS[viewTab]?[viewTab]:[];
  const tabs=['Fichier'].concat(inModel?['Créer'].concat(expert?['Formes','Esquisse']:[]).concat(['Contrôle','Affichage']):own,['Aide']);
  const key=tabs.includes(curTab)?curTab:tabs.includes(viewTab)?viewTab:'';document.getElementById('rb').classList.toggle('np',!key);

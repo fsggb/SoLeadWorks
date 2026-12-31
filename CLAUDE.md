@@ -8,6 +8,9 @@ Réponds à l'utilisateur en français, avec des mots simples.
 - Contrôle avant tout envoi : `node scripts/tester.mjs` (vrai navigateur, environ 3 minutes). Tout doit passer. Une correction = un contrôle de plus.
 - Partir de `main` à jour (`git pull`). Ne jamais réécrire l'historique.
 
+- Couleurs : charte commune (dépôt intranet, `docs/charte-graphique.md`). `src/couleurs.css` et `src/theme.js` sont **générés** : après avoir ajouté une couleur dans `src/style.css`,
+  lancer `sh scripts/charte.sh` puis `node build.js`. Un seul thème sombre, celui du Carnet de chants ; les feuilles de plan (`#sh`) restent blanches.
+
 ## À ne pas défaire (30/12/2026)
 Chacune de ces règles corrige un défaut réel, avec perte de travail possible. La section « À ne pas défaire » de `scripts/tester.mjs` en contrôle l'essentiel.
 

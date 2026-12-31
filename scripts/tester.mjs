@@ -57,6 +57,8 @@ try {
     const g = await p.evaluate(async () => { const a0 = document.getElementById('heroImg').src; heroGo(1); await new Promise(r => setTimeout(r, 500)); const a1 = document.getElementById('heroImg').src; heroGo(-1); await new Promise(r => setTimeout(r, 500)); const a2 = document.getElementById('heroImg').src; heroGo(0, 8); await new Promise(r => setTimeout(r, 500)); const a3 = document.getElementById('heroImg').src; return { a0, a1, a2, a3, dots: document.querySelectorAll('.hdots button').length, on: [...document.querySelectorAll('.hdots button')].findIndex(b => b.classList.contains('on')), fl: document.querySelectorAll('.hnav').length } });
     verifier('accueil : flèches et pastilles changent le meuble de la galerie', g.a1 !== g.a0 && g.a2 === g.a0 && /etabli/.test(g.a3) && g.dots === 9 && g.on === 8 && g.fl === 2, g);
   }
+  { const t = await p.evaluate(() => { const f = () => getComputedStyle(document.body).backgroundColor, a = f(); FSGGB_THEME.basculer(); const b = f(), nuit = document.documentElement.dataset.theme; FSGGB_THEME.basculer(); return { a, b, nuit, c: f() }; });
+    verifier('thème sombre : il s’applique et se retire', t.nuit === 'dark' && t.a !== t.b && t.a === t.c, t); }
   verifier('l’assistant IA est retiré', await p.evaluate(() => !document.getElementById('ai') && typeof window.aiToggle === 'undefined'));
   const liste = await p.evaluate(() => window.cathia.commands());
   verifier('le cœur expose ses commandes', Array.isArray(liste) && liste.length >= 30, liste.length);
